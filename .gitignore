@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+frontend/node_modules
+
+# Build output
+dist/
+build/
+
+# Environment variables (IMPORTANT - contains secrets)
+.env
+.env.local
+.env.development
+.env.production
+
+# Vite cache
+.vite/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code settings
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*
