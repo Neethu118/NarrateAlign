@@ -319,4 +319,4 @@ npm run dev
 
 ## Author
 
-Neethu · IISER Thiruvananthapuram
+Neethu D · IISER Thiruvananthapuram
