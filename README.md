@@ -2,16 +2,22 @@
 
 **What if a K-drama were a genome?**
 
-NarrAlign tests whether K-dramas share a measurable narrative skeleton. Each episode of a
-drama is encoded as one letter from an eight-letter plot-beat alphabet, so a drama becomes
-a short "genome". Sequence-analysis methods from bioinformatics are then applied to
-these sequences: global alignment, progressive multiple sequence alignment, conservation
-scoring, hierarchical clustering, motif discovery and regression.
+NarrAlign explores whether K-dramas share a measurable narrative skeleton. Each episode of a drama is encoded as one letter from an eight-letter plot-beat alphabet, transforming an entire drama into a short *narrative genome*.
 
-An interactive site presents the results (see [Interactive site](#interactive-site)).
-This README documents the ideas, methods, findings and limits behind it.
+Using techniques from bioinformatics and sequence analysis, the project investigates similarities between dramas through global alignment, progressive multiple sequence alignment, conservation scoring, hierarchical clustering, motif discovery, and regression.
 
----
+## 🌐 Explore NarrAlign
+
+**Experience the project through its interactive website!**
+
+### [Visit NarrAlign — Live Interactive Website](https://narratealign.netlify.app/)
+
+Explore the narrative sequences, compare dramas, and interact with the visualizations and analytical results.
+
+## About This Repository
+
+This README documents the project's underlying ideas, methodology, findings, and limitations.
+
 
 ## Contents
 
