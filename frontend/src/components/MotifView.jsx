@@ -1,9 +1,13 @@
 import React, { useState } from 'react'
 import { TOKEN_COLOR } from '../tokens'
 import { SectionHeader, Card, Stat } from './UI'
+import { useApp, titleOf } from '../AppState'
+import { ScopeBar } from './SelectionUI'
 
 function MotifCard({ motif, i }) {
   const [expanded, setExpanded] = useState(false)
+  const { selected, isSelected } = useApp()
+  const mineIn = (motif.containing_dramas || []).filter(isSelected)
   const zColor = motif.z_score > 3 ? '#2D8B85' : motif.z_score > 2 ? '#D9A24B' : '#A89F92'
 
   return (
@@ -59,6 +63,9 @@ function MotifCard({ motif, i }) {
             <span style={{ fontSize: 11, color: '#A89F92' }}>
               {(motif.support_fraction * 100).toFixed(0)}% of dramas
             </span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: mineIn.length ? '#2D8B85' : '#C9BFB0' }}>
+              in {mineIn.length} of your {selected.length}
+            </span>
             {motif.total_occ && (
               <span style={{ fontSize: 11, color: '#A89F92' }}>
                 {motif.total_occ}× total
@@ -106,9 +113,15 @@ function MotifCard({ motif, i }) {
               <span
                 key={d}
                 className="px-2 py-1 rounded-lg"
-                style={{ background: '#F7F2EA', border: '1px solid #EFE8DC', fontSize: 11, color: '#54546A' }}
+                style={{
+                  background: isSelected(d) ? '#E6F2F1' : '#F7F2EA',
+                  border: `1px solid ${isSelected(d) ? '#2D8B85' : '#EFE8DC'}`,
+                  fontSize: 11,
+                  color: isSelected(d) ? '#1B1B2A' : '#A89F92',
+                  fontWeight: isSelected(d) ? 600 : 400,
+                }}
               >
-                {d}
+                {titleOf(d)}
               </span>
             ))}
           </div>
@@ -120,7 +133,10 @@ function MotifCard({ motif, i }) {
 
 export default function MotifView({ data }) {
   const { motifs } = data
-  const [tab, setTab] = useState('2')
+  const [tab, setTab] = useState(() =>
+    (motifs['2'] || []).length ? '2' : (motifs['3'] || []).length ? '3' : 'gapped')
+  const [onlyMine, setOnlyMine] = useState(true)
+  const { isSelected, selected } = useApp()
 
   const exactMotifs2 = motifs['2'] || []
   const exactMotifs3 = motifs['3'] || []
@@ -132,7 +148,9 @@ export default function MotifView({ data }) {
     { id: 'gapped', label: 'Gapped (k=3)', count: gapped.length },
   ]
 
-  const activeMotifs = tab === '2' ? exactMotifs2 : tab === '3' ? exactMotifs3 : gapped
+  const rawActive = tab === '2' ? exactMotifs2 : tab === '3' ? exactMotifs3 : gapped
+  const touchesMine = m => (m.containing_dramas || []).some(isSelected)
+  const activeMotifs = onlyMine ? rawActive.filter(touchesMine) : rawActive
 
   const allMotifs = [...exactMotifs2, ...exactMotifs3]
   const allGapped = gapped
@@ -144,6 +162,8 @@ export default function MotifView({ data }) {
         title="Narrative Motif Finder"
         subtitle="K-mers and gapped patterns that appear significantly more often than expected under a multinomial null model (token frequencies preserved, positions shuffled). Significance is Bonferroni-corrected."
       />
+
+      <ScopeBar />
 
       <div className="grid grid-cols-4 gap-3 mb-8">
         <Stat label="Significant 2-mers" value={exactMotifs2.length} sub="Bonferroni corrected" />
@@ -177,7 +197,7 @@ export default function MotifView({ data }) {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-5">
+      <div className="flex flex-wrap items-center gap-2 mb-5">
         {tabs.map(t => (
           <button
             key={t.id}
@@ -201,13 +221,19 @@ export default function MotifView({ data }) {
             </span>
           </button>
         ))}
+        <label className="ml-auto flex items-center gap-2 cursor-pointer" style={{ fontSize: 12, color: '#54546A' }}>
+          <input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} />
+          Only motifs found in my dramas
+        </label>
       </div>
 
       {activeMotifs.length === 0 ? (
         <Card className="p-8 text-center">
           <div style={{ fontSize: 32, marginBottom: 8 }}>⬡</div>
           <div style={{ fontSize: 14, color: '#A89F92' }}>
-            No motifs in this category — try "Gapped" tab or expand the corpus.
+            {rawActive.length > 0 && onlyMine
+              ? 'None of these motifs appear in your selected dramas — untick the filter to see them all.'
+              : 'No motifs in this category — try "Gapped" tab or expand the corpus.'}
           </div>
         </Card>
       ) : (

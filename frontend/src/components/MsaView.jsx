@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { TOKEN_COLOR, TOKENS } from '../tokens'
 import { SectionHeader, TokenLegend, Card, Stat, Tag } from './UI'
+import { useApp, titleOf } from '../AppState'
+import { ScopeBar } from './SelectionUI'
 
 function GelCell({ tok, highlighted, dimmed }) {
   const c = TOKEN_COLOR[tok] || TOKEN_COLOR['-']
@@ -36,7 +38,8 @@ function GelCell({ tok, highlighted, dimmed }) {
 
 export default function MsaView({ data }) {
   const { msa, conservation, ratings } = data
-  const { names, aligned, alignmentLength } = msa
+  const { aligned, alignmentLength } = msa
+  const { selected: names, selectedIdx } = useApp()
   const [hoverToken, setHoverToken] = useState(null)
   const [hoverDrama, setHoverDrama] = useState(null)
 
@@ -53,10 +56,12 @@ export default function MsaView({ data }) {
         subtitle="Each drama is compressed into a 10-window normalized sequence, then globally aligned using Needleman-Wunsch with affine gap penalties. The resulting MSA reveals the shared structural backbone of K-drama plots."
       />
 
+      <ScopeBar />
+
       {/* Stats row */}
       <div className="grid grid-cols-4 gap-3 mb-8">
-        <Stat label="Dramas aligned" value={names.length} />
-        <Stat label="Alignment length" value={alignmentLength} sub="positions" />
+        <Stat label="Dramas shown" value={names.length} sub="your selection" />
+        <Stat label="Alignment length" value={alignmentLength} sub="positions (full corpus MSA)" />
         <Stat label="Backbone positions" value={conservation.backbone.length} sub="corrected score > 0.20" />
         <Stat
           label="Most conserved"
@@ -122,7 +127,7 @@ export default function MsaView({ data }) {
 
         {/* Drama rows */}
         {names.map((name, ri) => {
-          const seq = aligned[ri]
+          const seq = aligned[selectedIdx[ri]]
           const dimRow = hoverDrama !== null && hoverDrama !== ri
           return (
             <div
@@ -143,9 +148,9 @@ export default function MsaView({ data }) {
                   fontWeight: hoverDrama === ri ? 600 : 400,
                   transition: 'color 0.12s',
                 }}
-                title={name}
+                title={titleOf(name)}
               >
-                {name}
+                {titleOf(name)}
               </div>
 
               {/* Token cells */}
@@ -197,7 +202,7 @@ export default function MsaView({ data }) {
           ))}
         </div>
         <div style={{ paddingLeft: 183, marginTop: 2, fontSize: 10, color: '#A89F92', fontFamily: "'IBM Plex Mono', monospace" }}>
-          CONSENSUS  (red label = conserved position)
+          CORPUS CONSENSUS  (red label = conserved position)
         </div>
       </Card>
 

@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { TOKEN_COLOR, TOKENS } from '../tokens'
 import { SectionHeader, Card, Stat, Tag } from './UI'
+import { useApp, titleOf } from '../AppState'
+import { ScopeBar } from './SelectionUI'
 
 function ConservationBar({ pos, raw, corrected, dominant, bg, isConserved, hovered, onHover }) {
   const c = TOKEN_COLOR[dominant] || TOKEN_COLOR['E']
@@ -79,6 +81,8 @@ export default function ConservationView({ data }) {
   const { conservation } = data
   const { raw, dominant, corrected, background, backbone, positionCounts } = conservation
   const [hovered, setHovered] = useState(null)
+  const { selected, selectedIdx } = useApp()
+  const aligned = data.msa.aligned
 
   const maxCorr = Math.max(...corrected)
   const mostConservedIdx = corrected.indexOf(maxCorr)
@@ -90,6 +94,8 @@ export default function ConservationView({ data }) {
         title="Structural Conservation"
         subtitle="Each alignment position is scored by how often the dominant token appears above its corpus-wide background frequency. Positions above the threshold form the conserved narrative backbone."
       />
+
+      <ScopeBar />
 
       <div className="grid grid-cols-4 gap-3 mb-8">
         <Stat label="Alignment positions" value={raw.length} />
@@ -106,11 +112,76 @@ export default function ConservationView({ data }) {
         />
       </div>
 
+      {/* Your dramas vs the backbone */}
+      <Card className="p-6 mb-6">
+        <h3 className="font-body font-semibold mb-1" style={{ fontSize: 14, color: '#1B1B2A' }}>
+          Your dramas vs the backbone
+        </h3>
+        <p style={{ fontSize: 12, color: '#A89F92', marginBottom: 16 }}>
+          At each conserved position, does the drama hit the corpus-dominant token?
+        </p>
+        <div className="overflow-x-auto">
+          <table style={{ borderCollapse: 'collapse', minWidth: '100%' }}>
+            <thead>
+              <tr>
+                <th />
+                {backbone.map(b => {
+                  const c = TOKEN_COLOR[b.token] || TOKEN_COLOR['E']
+                  return (
+                    <th key={b.position} style={{ padding: '0 6px 8px', textAlign: 'center' }}>
+                      <div className="font-mono" style={{ fontSize: 9, color: '#A89F92' }}>W{b.position}</div>
+                      <div className="font-mono" style={{ fontSize: 11, fontWeight: 700, color: c.bg }}>expects {b.token}</div>
+                    </th>
+                  )
+                })}
+                <th style={{ padding: '0 0 8px 12px', textAlign: 'right', fontSize: 10, color: '#A89F92' }} className="font-mono">MATCH</th>
+              </tr>
+            </thead>
+            <tbody>
+              {selected.map((name, ri) => {
+                const seq = aligned[selectedIdx[ri]]
+                const hits = backbone.filter(b => seq[b.position - 1] === b.token).length
+                return (
+                  <tr key={name} style={{ borderTop: '1px solid #F7F2EA' }}>
+                    <td style={{ padding: '6px 12px 6px 0', fontSize: 12, color: '#1B1B2A', whiteSpace: 'nowrap' }}>{titleOf(name)}</td>
+                    {backbone.map(b => {
+                      const tok = seq[b.position - 1]
+                      const c = TOKEN_COLOR[tok] || TOKEN_COLOR['-']
+                      const hit = tok === b.token
+                      return (
+                        <td key={b.position} style={{ padding: '4px 6px', textAlign: 'center' }}>
+                          <div
+                            title={`${titleOf(name)} at W${b.position}: ${tok} (${hit ? 'matches' : 'differs from'} backbone ${b.token})`}
+                            style={{
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              width: 28, height: 28, borderRadius: 4,
+                              background: c.bg, color: c.text,
+                              fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 700,
+                              outline: hit ? '2px solid #1B1B2A' : 'none', outlineOffset: 1,
+                              opacity: hit ? 1 : 0.45,
+                            }}
+                          >
+                            {tok}
+                          </div>
+                        </td>
+                      )
+                    })}
+                    <td className="font-mono" style={{ padding: '4px 0 4px 12px', textAlign: 'right', fontSize: 12, fontWeight: 600, color: hits >= backbone.length / 2 ? '#2D8B85' : '#A89F92' }}>
+                      {hits}/{backbone.length}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
       {/* Bar chart */}
       <Card className="p-6 mb-6">
         <div className="flex items-center gap-4 mb-4">
           <h3 className="font-body font-semibold" style={{ fontSize: 14, color: '#1B1B2A' }}>
-            Conservation per alignment position
+            Conservation per alignment position <span style={{ color: '#A89F92', fontWeight: 400 }}>· full corpus</span>
           </h3>
           <div className="flex items-center gap-3 ml-auto">
             <div className="flex items-center gap-1.5">
@@ -167,7 +238,7 @@ export default function ConservationView({ data }) {
       {/* Backbone sequence */}
       <Card className="p-6 mb-6">
         <h3 className="font-body font-semibold mb-4" style={{ fontSize: 14, color: '#1B1B2A' }}>
-          Conserved narrative backbone
+          Conserved narrative backbone <span style={{ color: '#A89F92', fontWeight: 400 }}>· full corpus</span>
         </h3>
         <div className="flex flex-wrap gap-2 items-center">
           {backbone.map((b, i) => {
@@ -219,7 +290,7 @@ export default function ConservationView({ data }) {
       {/* Per-token frequency table */}
       <Card className="p-6">
         <h3 className="font-body font-semibold mb-4" style={{ fontSize: 14, color: '#1B1B2A' }}>
-          Background token frequencies
+          Background token frequencies <span style={{ color: '#A89F92', fontWeight: 400 }}>· full corpus</span>
         </h3>
         <div className="flex flex-wrap gap-3">
           {Object.entries(background)

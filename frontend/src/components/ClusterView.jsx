@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { TOKEN_COLOR } from '../tokens'
 import { SectionHeader, Card, Stat, Tag } from './UI'
 import { CLUSTER_COLOR } from '../tokens'
+import { useApp, titleOf } from '../AppState'
+import { ScopeBar } from './SelectionUI'
 
 function DistanceHeatmap({ names, matrix }) {
   const [hov, setHov] = useState(null)
@@ -34,7 +36,7 @@ function DistanceHeatmap({ names, matrix }) {
                   justifyContent: 'flex-end',
                 }}
               >
-                {n.length > 18 ? n.slice(0, 18) + '…' : n}
+                {titleOf(n).length > 18 ? titleOf(n).slice(0, 18) + '…' : titleOf(n)}
               </div>
             ))}
           </div>
@@ -58,7 +60,7 @@ function DistanceHeatmap({ names, matrix }) {
                     transition: 'color 0.1s',
                   }}
                 >
-                  {n.length > 14 ? n.slice(0, 14) : n}
+                  {titleOf(n).length > 14 ? titleOf(n).slice(0, 14) : titleOf(n)}
                 </div>
               ))}
             </div>
@@ -76,7 +78,7 @@ function DistanceHeatmap({ names, matrix }) {
                   return (
                     <div
                       key={ci}
-                      title={`${names[ri]} ↔ ${names[ci]}: ${val.toFixed(3)}`}
+                      title={`${titleOf(names[ri])} ↔ ${titleOf(names[ci])}: ${val.toFixed(3)}`}
                       onMouseEnter={() => setHov(ri)}
                       onMouseLeave={() => setHov(null)}
                       style={{
@@ -110,10 +112,16 @@ function DistanceHeatmap({ names, matrix }) {
 }
 
 export default function ClusterView({ data }) {
-  const { clustering, distanceMatrix, msa } = data
+  const { clustering, distanceMatrix } = data
   const { k, cophenetic, labels, profiles } = clustering
-  const names = msa.names
+  const { selected: names, selectedIdx, isSelected } = useApp()
   const [activeCluster, setActiveCluster] = useState(null)
+  const [showAll, setShowAll] = useState(false)
+
+  // Pairwise distances restricted to the selection (values unchanged).
+  const subMatrix = selectedIdx.map(i => selectedIdx.map(j => distanceMatrix[i][j]))
+  const myClusters = new Set(selectedIdx.map(i => labels[i]))
+  const visibleProfiles = Object.entries(profiles).filter(([c]) => showAll || myClusters.has(parseInt(c)))
 
   return (
     <div className="animate-fadeUp">
@@ -123,21 +131,32 @@ export default function ClusterView({ data }) {
         subtitle="Pairwise Needleman-Wunsch scores are converted to distances and clustered using Ward linkage. Cophenetic correlation measures how faithfully the dendrogram represents the original distances."
       />
 
+      <ScopeBar />
+
       <div className="grid grid-cols-4 gap-3 mb-8">
         <Stat label="Optimal clusters" value={`k = ${k}`} sub="silhouette criterion" />
         <Stat label="Cophenetic r" value={cophenetic} sub={cophenetic > 0.7 ? 'good fit ✓' : 'moderate fit'} />
-        <Stat label="Dramas" value={names.length} />
+        <Stat label="Your dramas" value={names.length} sub={`in ${myClusters.size} of ${k} clusters`} />
         <Stat label="Method" value="Ward" sub="linkage + silhouette" />
       </div>
 
       <div className="grid grid-cols-2 gap-6 mb-6">
         {/* Cluster profiles */}
         <Card className="p-6">
-          <h3 className="font-body font-semibold mb-4" style={{ fontSize: 14, color: '#1B1B2A' }}>
-            Cluster profiles
-          </h3>
+          <div className="flex items-center mb-4">
+            <h3 className="font-body font-semibold" style={{ fontSize: 14, color: '#1B1B2A' }}>
+              {showAll ? 'All cluster profiles' : 'Your clusters'}
+            </h3>
+            <button
+              onClick={() => setShowAll(v => !v)}
+              className="ml-auto text-xs font-semibold"
+              style={{ color: '#E0524A' }}
+            >
+              {showAll ? 'Only my clusters' : `Show all ${k}`}
+            </button>
+          </div>
           <div className="flex flex-col gap-3">
-            {Object.entries(profiles).map(([c, prof]) => {
+            {visibleProfiles.map(([c, prof]) => {
               const ci = parseInt(c) - 1
               const color = CLUSTER_COLOR[ci % CLUSTER_COLOR.length]
               const isActive = activeCluster === parseInt(c)
@@ -162,6 +181,11 @@ export default function ClusterView({ data }) {
                     <span style={{ fontSize: 11, color: '#A89F92' }}>
                       n={prof.size}
                     </span>
+                    {prof.members.some(isSelected) && (
+                      <span className="font-mono px-1.5 rounded" style={{ fontSize: 10, background: color + '22', color }}>
+                        {prof.members.filter(isSelected).length} yours
+                      </span>
+                    )}
                     {prof.avg_rating && (
                       <span className="ml-auto font-mono" style={{ fontSize: 11, color: '#54546A' }}>
                         {prof.avg_rating}★
@@ -221,7 +245,9 @@ export default function ClusterView({ data }) {
                       {prof.members.map(m => (
                         <div key={m} className="flex items-center gap-2 py-0.5">
                           <div className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />
-                          <span style={{ fontSize: 12, color: '#54546A' }}>{m}</span>
+                          <span style={{ fontSize: 12, color: isSelected(m) ? '#1B1B2A' : '#A89F92', fontWeight: isSelected(m) ? 600 : 400 }}>
+                            {titleOf(m)}{isSelected(m) ? ' ★' : ''}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -237,17 +263,21 @@ export default function ClusterView({ data }) {
           <h3 className="font-body font-semibold mb-4" style={{ fontSize: 14, color: '#1B1B2A' }}>
             Pairwise distance matrix
           </h3>
-          <DistanceHeatmap names={names} matrix={distanceMatrix} />
+          {names.length < 2 && (
+            <p style={{ fontSize: 12, color: '#A89F92', marginBottom: 12 }}>Select two or more dramas to compare them pairwise.</p>
+          )}
+          <DistanceHeatmap names={names} matrix={subMatrix} />
         </Card>
       </div>
 
       {/* All members list */}
       <Card className="p-6">
         <h3 className="font-body font-semibold mb-4" style={{ fontSize: 14, color: '#1B1B2A' }}>
-          Cluster membership
+          Your dramas and their clusters
         </h3>
         <div className="flex flex-wrap gap-2">
-          {names.map((name, i) => {
+          {names.map((name, si) => {
+            const i = selectedIdx[si]
             const clusterIdx = labels[i] - 1
             const color = CLUSTER_COLOR[clusterIdx % CLUSTER_COLOR.length]
             return (
@@ -257,7 +287,7 @@ export default function ClusterView({ data }) {
                 style={{ background: color + '16', border: `1px solid ${color}44` }}
               >
                 <div className="w-2 h-2 rounded-full" style={{ background: color }} />
-                <span style={{ fontSize: 12, color: '#1B1B2A' }}>{name}</span>
+                <span style={{ fontSize: 12, color: '#1B1B2A' }}>{titleOf(name)}</span>
                 <span className="font-mono" style={{ fontSize: 10, color }}>C{labels[i]}</span>
               </div>
             )

@@ -1,12 +1,19 @@
 import React, { useState } from 'react'
 import { SectionHeader, Card, Stat } from './UI'
+import { useApp, titleOf } from '../AppState'
+import { ScopeBar } from './SelectionUI'
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 
 function CustomDot(props) {
   const { cx, cy, payload } = props
+  const mine = payload.mine
   return (
     <g>
-      <circle cx={cx} cy={cy} r={5} fill="#E0524A" stroke="#fff" strokeWidth={1.5} opacity={0.9} />
+      <circle
+        cx={cx} cy={cy} r={mine ? 6 : 4}
+        fill={mine ? '#E0524A' : '#C9BFB0'} stroke="#fff" strokeWidth={1.5}
+        opacity={mine ? 0.95 : 0.55}
+      />
     </g>
   )
 }
@@ -16,7 +23,7 @@ function CustomTooltip({ active, payload }) {
   const d = payload[0].payload
   return (
     <div className="rounded-xl px-3 py-2 shadow-xl text-sm" style={{ background: '#1B1B2A', color: '#F7F2EA', pointerEvents: 'none' }}>
-      <div className="font-semibold" style={{ fontSize: 13 }}>{d.drama}</div>
+      <div className="font-semibold" style={{ fontSize: 13 }}>{titleOf(d.drama)}</div>
       <div style={{ fontSize: 11, color: '#A89F92' }}>Actual: {d.actual} | Predicted: {d.predicted}</div>
       <div style={{ fontSize: 11, color: d.error < 0.2 ? '#2D8B85' : '#D9A24B' }}>Error: ±{d.error}</div>
     </div>
@@ -27,9 +34,13 @@ export default function RatingView({ data }) {
   const { ratingModel } = data
   const { loo, predictions, topFeatures, spearmanTop } = ratingModel
   const [highlight, setHighlight] = useState(null)
+  const { isSelected, selected } = useApp()
 
-  // Build scatter data: x=actual, y=predicted
-  const scatterData = predictions.map(p => ({ ...p, x: p.actual, y: p.predicted }))
+  // Build scatter data: x=actual, y=predicted. Your picks are drawn on top; the rest stay as faint context.
+  const scatterData = predictions
+    .map(p => ({ ...p, x: p.actual, y: p.predicted, mine: isSelected(p.drama) }))
+    .sort((a, b) => Number(a.mine) - Number(b.mine))
+  const myPredictions = predictions.filter(p => isSelected(p.drama))
 
   const rhoAbs = Math.abs(loo.spearman_r)
   const sig = loo.spearman_p < 0.05
@@ -41,6 +52,8 @@ export default function RatingView({ data }) {
         title="Rating Prediction"
         subtitle="Narrative sequences are featurized (token frequency + deviation from MSA consensus backbone) and a Ridge regression model is trained with Leave-One-Out cross-validation — the correct choice for N=20."
       />
+
+      <ScopeBar />
 
       <div className="grid grid-cols-4 gap-3 mb-8">
         <Stat
@@ -67,7 +80,7 @@ export default function RatingView({ data }) {
             Actual vs predicted rating (LOO)
           </h3>
           <p style={{ fontSize: 12, color: '#A89F92', marginBottom: 16 }}>
-            Points on the diagonal = perfect prediction
+            Coral = your dramas · grey = rest of corpus · on the diagonal = perfect prediction
           </p>
           <ResponsiveContainer width="100%" height={280}>
             <ScatterChart margin={{ top: 8, right: 16, bottom: 16, left: 0 }}>
@@ -103,7 +116,7 @@ export default function RatingView({ data }) {
         {/* Feature importance */}
         <Card className="p-6">
           <h3 className="font-body font-semibold mb-4" style={{ fontSize: 14, color: '#1B1B2A' }}>
-            Top predictive features (|Ridge coeff|)
+            Top predictive features (|Ridge coeff|) <span style={{ color: '#A89F92', fontWeight: 400 }}>· model-wide</span>
           </h3>
           <div className="flex flex-col gap-2">
             {topFeatures.slice(0, 8).map(([fname, coef], i) => {
@@ -142,7 +155,7 @@ export default function RatingView({ data }) {
       {/* Prediction table */}
       <Card className="p-6">
         <h3 className="font-body font-semibold mb-4" style={{ fontSize: 14, color: '#1B1B2A' }}>
-          Per-drama LOO predictions
+          Predictions for your dramas
         </h3>
         <div className="overflow-x-auto">
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -167,7 +180,7 @@ export default function RatingView({ data }) {
               </tr>
             </thead>
             <tbody>
-              {[...predictions].sort((a, b) => a.error - b.error).map((p, i) => (
+              {[...myPredictions].sort((a, b) => a.error - b.error).map((p, i) => (
                 <tr
                   key={p.drama}
                   style={{
@@ -178,7 +191,7 @@ export default function RatingView({ data }) {
                   onMouseLeave={() => setHighlight(null)}
                 >
                   <td style={{ padding: '8px 12px', fontSize: 13, color: '#1B1B2A', fontWeight: highlight === p.drama ? 600 : 400 }}>
-                    {p.drama}
+                    {titleOf(p.drama)}
                   </td>
                   <td style={{ padding: '8px 12px', textAlign: 'right', fontSize: 13, fontFamily: "'IBM Plex Mono', monospace", color: '#1B1B2A' }}>
                     {p.actual}

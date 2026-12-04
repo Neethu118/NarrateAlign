@@ -2,11 +2,16 @@ import React, { useState } from 'react'
 import { TOKEN_COLOR } from '../tokens'
 import { SectionHeader, Card, Stat, TokenSequence } from './UI'
 import { CLUSTER_COLOR } from '../tokens'
+import { useApp, titleOf } from '../AppState'
+import { ScopeBar } from './SelectionUI'
 
 export default function RecommenderView({ data }) {
   const { recommendations, msa, ratings, clustering } = data
   const names = msa.names
-  const [selected, setSelected] = useState(names[0])
+  const { selected: mine, isSelected: inMine, add } = useApp()
+  const [picked, setSelected] = useState(null)
+  // Query is one of *your* dramas; fall back to the first if the pick was removed.
+  const selected = mine.includes(picked) ? picked : mine[0]
   const [customSeq, setCustomSeq] = useState('')
   const [mode, setMode] = useState('drama') // 'drama' | 'custom'
 
@@ -28,6 +33,8 @@ export default function RecommenderView({ data }) {
         title="Drama Recommender"
         subtitle="Alignment score similarity is used as a structural distance metric. The recommender finds dramas with the most similar narrative arc, regardless of genre, cast, or era."
       />
+
+      <ScopeBar />
 
       {/* Mode toggle */}
       <div className="flex gap-2 mb-6">
@@ -53,11 +60,11 @@ export default function RecommenderView({ data }) {
           {mode === 'drama' ? (
             <Card className="p-4">
               <div className="font-body text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: '#A89F92', letterSpacing: '0.1em' }}>
-                Select drama
+                Your dramas
               </div>
               <div className="flex flex-col gap-1 max-h-[480px] overflow-y-auto pr-1">
-                {names.map((name, i) => {
-                  const clusterIdx = (clustering.labels[i] || 1) - 1
+                {mine.map(name => {
+                  const clusterIdx = (clustering.labels[names.indexOf(name)] || 1) - 1
                   const clr = CLUSTER_COLOR[clusterIdx % CLUSTER_COLOR.length]
                   const isSelected = name === selected
                   return (
@@ -72,7 +79,7 @@ export default function RecommenderView({ data }) {
                     >
                       <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: clr }} />
                       <span style={{ fontSize: 12, fontWeight: isSelected ? 600 : 400 }}>
-                        {name}
+                        {titleOf(name)}
                       </span>
                       {ratings[name] && (
                         <span className="ml-auto font-mono" style={{ fontSize: 10, color: isSelected ? '#A89F92' : '#C9BFB0' }}>
@@ -148,7 +155,7 @@ export default function RecommenderView({ data }) {
                     QUERY DRAMA
                   </div>
                   <div className="font-display font-semibold mt-1" style={{ fontSize: 20, color: '#1B1B2A' }}>
-                    {selected}
+                    {titleOf(selected)}
                   </div>
                 </div>
                 {ratings[selected] && (
@@ -193,7 +200,7 @@ export default function RecommenderView({ data }) {
 
           {/* Recs list */}
           <div className="font-body text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#A89F92', letterSpacing: '0.1em' }}>
-            Most structurally similar
+            Most structurally similar · searched across all {names.length} dramas
           </div>
           {recs.map((r, i) => {
             const clusterIdx = clustering.labels[names.indexOf(r.drama)] - 1 || 0
@@ -214,7 +221,7 @@ export default function RecommenderView({ data }) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <div className="font-semibold truncate" style={{ fontSize: 15, color: '#1B1B2A' }}>
-                        {r.drama}
+                        {titleOf(r.drama)}
                       </div>
                       <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: clr }} />
                       {ratings[r.drama] && (
@@ -254,6 +261,21 @@ export default function RecommenderView({ data }) {
                           })}
                         </div>
                       </div>
+                    )}
+                  </div>
+
+                  {/* Add to picks */}
+                  <div className="flex-shrink-0">
+                    {inMine(r.drama) ? (
+                      <span className="font-mono" style={{ fontSize: 10, color: '#2D8B85' }}>✓ in your picks</span>
+                    ) : (
+                      <button
+                        onClick={() => add(r.drama)}
+                        className="px-2.5 py-1 rounded-full text-xs font-semibold"
+                        style={{ background: '#EFE8DC', color: '#54546A', border: '1px solid #DCD3C4' }}
+                      >
+                        + Add
+                      </button>
                     )}
                   </div>
 
